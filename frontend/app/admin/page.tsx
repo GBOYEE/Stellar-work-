@@ -4,8 +4,8 @@ import {
   cancelOperation,
   executeOperation,
   getFees,
-  getJob,
   getJobCount,
+  getJobsBatch,
   getNativeToken,
   getOperation,
   getProposalsCount,
@@ -120,9 +120,18 @@ export default function AdminPage() {
 
       const count = await getJobCount();
       const fetched: Array<{ id: number; job: Job }> = [];
-      for (let id = 1; id <= count; id += 1) {
-        const job = await getJob(String(id));
-        if (job) fetched.push({ id, job });
+      const BATCH_SIZE = 50;
+      const batchPromises: Promise<Job[]>[] = [];
+      for (let start = 1; start <= count; start += BATCH_SIZE) {
+        const size = Math.min(BATCH_SIZE, count - start + 1);
+        batchPromises.push(getJobsBatch(start, size));
+      }
+      const batchResults = await Promise.all(batchPromises);
+      for (let b = 0; b < batchResults.length; b++) {
+        const batchStart = b * BATCH_SIZE + 1;
+        batchResults[b].forEach((job, index) => {
+          fetched.push({ id: batchStart + index, job });
+        });
       }
       setJobs(fetched);
 

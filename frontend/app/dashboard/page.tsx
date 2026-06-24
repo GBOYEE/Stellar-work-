@@ -3,7 +3,8 @@
 import {
   approveWork,
   cancelJob,
-  getJob,
+  getClientJobs,
+  getFreelancerJobs,
   getJobCount,
   getCompletedJobsCount,
   submitWork,
@@ -61,21 +62,24 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const count = await getJobCount();
-      const fetched: Array<{ id: number; job: Job }> = [];
-      for (let id = 1; id <= count; id += 1) {
-        const job = await getJob(String(id));
-        if (job && (job.client === wallet || job.freelancer === wallet)) {
-          fetched.push({ id, job });
-        }
-      }
-      setAllJobs(fetched);
-      try {
-        const completed = await getCompletedJobsCount();
-        setCompletedJobsCount(completed);
-      } catch {
-        setCompletedJobsCount(null);
-      }
+      const [count, completed] = await Promise.all([
+        getJobCount(),
+        getCompletedJobsCount().catch(() => null),
+      ]);
+      setCompletedJobsCount(completed);
+
+      const [clientJobs, freelancerJobs] = await Promise.all([
+        getClientJobs(wallet, 1, count),
+        getFreelancerJobs(wallet, 1, count),
+      ]);
+
+      const seen = new Set<number>();
+      const merged = [...clientJobs, ...freelancerJobs].filter(({ id }) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+      setAllJobs(merged);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to fetch jobs.");
     } finally {
