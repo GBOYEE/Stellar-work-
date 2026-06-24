@@ -754,6 +754,49 @@ impl EscrowContract {
         bump_instance_ttl(&e);
     }
 
+    pub fn get_client_jobs(e: Env, client: Address, start: u64, limit: u32) -> Vec<(u64, Job)> {
+        let total = get_jobs_count(&e);
+        let mut jobs = Vec::new(&e);
+        let mut cursor = if start < 1 { 1 } else { start };
+        while cursor <= total && (jobs.len() as u32) < limit {
+            if let Some(job) = e
+                .storage()
+                .persistent()
+                .get::<DataKey, Job>(&DataKey::Job(cursor))
+            {
+                if job.client == client {
+                    jobs.push_back((cursor, job));
+                }
+            }
+            cursor += 1;
+        }
+        jobs
+    }
+
+    pub fn get_freelancer_jobs(
+        e: Env,
+        freelancer: Address,
+        start: u64,
+        limit: u32,
+    ) -> Vec<(u64, Job)> {
+        let total = get_jobs_count(&e);
+        let mut jobs = Vec::new(&e);
+        let mut cursor = if start < 1 { 1 } else { start };
+        while cursor <= total && (jobs.len() as u32) < limit {
+            if let Some(job) = e
+                .storage()
+                .persistent()
+                .get::<DataKey, Job>(&DataKey::Job(cursor))
+            {
+                if job.freelancer == Option::Some(freelancer.clone()) {
+                    jobs.push_back((cursor, job));
+                }
+            }
+            cursor += 1;
+        }
+        jobs
+    }
+
     pub fn get_jobs_by_status(e: Env, status: JobStatus) -> Vec<Job> {
         let total = get_jobs_count(&e);
         let mut jobs = Vec::new(&e);
