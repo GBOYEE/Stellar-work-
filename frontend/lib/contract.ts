@@ -232,7 +232,7 @@ export async function getJobCount(): Promise<number> {
   return Number(response.data ?? 0);
 }
 
-// ── Batched / user-scoped job queries (performance issues #5) ───────────────────
+// ── Batched / user-scoped job queries ──────────────────────────────────────────
 
 /** Fetch jobs in a batch (uses get_jobs_batch contract function). */
 export async function getJobsBatch(start: number, limit: number): Promise<Job[]> {
@@ -288,35 +288,7 @@ export async function getFreelancerJobs(
   return raw.map(([id, job]) => ({ id: Number(id), job }));
 }
 
-// ── Simple in-memory cache with TTL ─────────────────────────────────────────────
-
-const CACHE_TTL = 30_000; // 30 seconds
-
-interface CacheEntry<T> {
-  data: T;
-  expiry: number;
-}
-
-const jobCache = new Map<string, CacheEntry<unknown>>();
-
-export function getCached<T>(key: string): T | null {
-  const entry = jobCache.get(key);
-  if (entry && entry.expiry > Date.now()) {
-    return entry.data as T;
-  }
-  jobCache.delete(key);
-  return null;
-}
-
-export function setCache<T>(key: string, data: T, ttl = CACHE_TTL): void {
-  jobCache.set(key, { data, expiry: Date.now() + ttl });
-}
-
-export function clearCache(): void {
-  jobCache.clear();
-}
-
-// ── Storage cost management (issue #15) ────────────────────────────────────────
+// ── Storage cost management ────────────────────────────────────────────────────
 
 /** Per-job storage deposit rate in stroops. 0 means deposits are disabled. */
 export async function getStorageDepositRate(): Promise<number> {

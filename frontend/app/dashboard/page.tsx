@@ -68,10 +68,9 @@ export default function DashboardPage() {
       ]);
       setCompletedJobsCount(completed);
 
-      const limit = Math.min(count, 10_000);
       const [clientJobs, freelancerJobs] = await Promise.all([
-        getClientJobs(wallet, 1, limit),
-        getFreelancerJobs(wallet, 1, limit),
+        getClientJobs(wallet, 1, count),
+        getFreelancerJobs(wallet, 1, count),
       ]);
 
       const seen = new Set<number>();

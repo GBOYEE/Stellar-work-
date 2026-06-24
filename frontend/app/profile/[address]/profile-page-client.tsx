@@ -2,7 +2,7 @@
 
 import ErrorBanner from "@/components/ErrorBanner";
 import StatusPill from "@/components/StatusPill";
-import { getClientJobs, getFreelancerJobs, getJobCount } from "@/lib/contract";
+import { getClientJobs, getFreelancerJobs } from "@/lib/contract";
 import { toXlm } from "@/lib/format";
 import type { Job } from "@/lib/types";
 import { useWallet } from "@/lib/wallet-context";
@@ -33,11 +33,10 @@ export default function ProfilePageClient({ address }: { address: string }) {
     setLoading(true);
     setError(null);
     try {
-      const count = await getJobCount();
-      const limit = Math.min(count, 10_000);
+      const MAX_SCAN = 2_147_483_647;
       const [clientJobs, freelancerJobs] = await Promise.all([
-        getClientJobs(address, 1, limit),
-        getFreelancerJobs(address, 1, limit),
+        getClientJobs(address, 1, MAX_SCAN),
+        getFreelancerJobs(address, 1, MAX_SCAN),
       ]);
 
       const seen = new Set<number>();

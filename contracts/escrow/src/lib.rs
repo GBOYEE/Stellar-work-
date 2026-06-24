@@ -740,7 +740,13 @@ impl EscrowContract {
         );
         let mut cursor = start;
         while cursor <= end {
-            jobs.push_back(get_job_or_panic(&e, cursor));
+            if let Some(job) = e
+                .storage()
+                .persistent()
+                .get::<DataKey, Job>(&DataKey::Job(cursor))
+            {
+                jobs.push_back(job);
+            }
             cursor = cursor.saturating_add(1);
         }
         jobs
@@ -813,7 +819,7 @@ impl EscrowContract {
                     jobs.push_back((cursor, job));
                 }
             }
-            cursor += 1;
+            cursor = cursor.saturating_add(1);
         }
         jobs
     }
@@ -837,7 +843,7 @@ impl EscrowContract {
                     jobs.push_back((cursor, job));
                 }
             }
-            cursor += 1;
+            cursor = cursor.saturating_add(1);
         }
         jobs
     }
