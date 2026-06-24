@@ -143,10 +143,15 @@ export async function raiseDispute(
   return callContract(requireContractId(), "raise_dispute", args);
 }
 
-export async function resolveDispute(jobId: string, winner: string) {
+export async function resolveDispute(jobId: string, clientBps: number) {
   return callContract(requireContractId(), "resolve_dispute", [
     nativeToScVal(jobId, { type: "u64" }),
-    nativeToScVal(winner, { type: "address" }),
+    xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({
+        key: xdr.ScVal.scvSymbol("client_bps"),
+        val: nativeToScVal(clientBps, { type: "u32" }),
+      }),
+    ]),
   ]);
 }
 
