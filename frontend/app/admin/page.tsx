@@ -140,7 +140,7 @@ export default function AdminPage() {
         const run = async () => {
           for (let i = 0; i < ids.length; i += 5) {
             await Promise.all(
-              ids.slice(i, i + 5).map((id) => extendJobTtl(wallet, String(id)).catch(() => undefined)),
+              ids.slice(i, i + 5).map((id) => extendJobTtl(walletAddress, String(id)).catch(() => undefined)),
             );
           }
         };
