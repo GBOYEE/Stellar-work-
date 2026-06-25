@@ -123,9 +123,12 @@ export default function DashboardPage() {
     setError(null);
     try {
       await fn();
-      await fetchJobs();
-      setError(null);
       showSuccess(successMessage);
+      try {
+        await fetchJobs();
+      } catch {
+        // refresh failed — action succeeded; UI will update on next load
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Action failed.";
       setError(message);
