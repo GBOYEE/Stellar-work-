@@ -124,8 +124,12 @@ export default function JobDetailPage() {
       if (result.hash) {
         setLatestTxHash(result.hash);
       }
-      await load();
       showSuccess(successMessage);
+      try {
+        await load();
+      } catch {
+        // refresh failed — action succeeded; UI will update on next load
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : "Transaction failed.";
       setError(message);
