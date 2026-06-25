@@ -3,6 +3,7 @@
 import {
   cancelOperation,
   executeOperation,
+  extendJobTtl,
   getFees,
   getJobCount,
   getJobsBatch,
@@ -134,6 +135,17 @@ export default function AdminPage() {
         });
       }
       setJobs(fetched);
+      if (fetched.length > 0) {
+        const ids = fetched.map((j) => j.id);
+        const run = async () => {
+          for (let i = 0; i < ids.length; i += 5) {
+            await Promise.all(
+              ids.slice(i, i + 5).map((id) => extendJobTtl(walletAddress, String(id)).catch(() => undefined)),
+            );
+          }
+        };
+        void run();
+      }
 
       const envAdmin = process.env.NEXT_PUBLIC_ADMIN_ADDRESS;
       if (envAdmin) {
