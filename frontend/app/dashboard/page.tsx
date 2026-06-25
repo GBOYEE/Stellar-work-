@@ -4,9 +4,9 @@ import {
   approveWork,
   cancelJob,
   extendJobTtl,
-  getJob,
-  getJobCount,
+  getClientJobs,
   getCompletedJobsCount,
+  getFreelancerJobs,
   submitWork,
   enforceDeadline,
 } from "@/lib/contract";
@@ -20,6 +20,7 @@ import SectionCard from "@/components/SectionCard";
 import StatusPill from "@/components/StatusPill";
 import { useToast } from "@/components/ToastProvider";
 import { formatDeadline, toXlm } from "@/lib/format";
+import { resolveJobDescriptions } from "@/lib/resolver";
 import { useWallet } from "@/lib/wallet-context";
 import type { Job, JobStatus } from "@/lib/types";
 import { useEffect, useState, useCallback, useRef, type KeyboardEvent } from "react";
@@ -51,23 +52,38 @@ export default function DashboardPage() {
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [pendingCancelJobId, setPendingCancelJobId] = useState<number | null>(null);
   const [completedJobsCount, setCompletedJobsCount] = useState<number | null>(null);
+  const [descriptions, setDescriptions] = useState<Map<string, string>>(new Map());
   const filterOptions: Array<JobStatus | "All"> = ["All", ...STATUS_OPTIONS];
   const filterButtonRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const pinataGateway = process.env.NEXT_PUBLIC_PINATA_GATEWAY;
 
   const fetchJobs = useCallback(async () => {
     if (!wallet) return;
     setLoading(true);
     setError(null);
     try {
-      const count = await getJobCount();
+      const MAX_SCAN = 2_147_483_647;
+      const [clientJobs, freelancerJobs] = await Promise.all([
+        getClientJobs(wallet, 1, MAX_SCAN),
+        getFreelancerJobs(wallet, 1, MAX_SCAN),
+      ]);
+
+      const seen = new Set<number>();
       const fetched: Array<{ id: number; job: Job }> = [];
-      for (let id = 1; id <= count; id += 1) {
-        const job = await getJob(String(id));
-        if (job && (job.client === wallet || job.freelancer === wallet)) {
+      for (const { id, job } of clientJobs) {
+        if (!seen.has(id)) {
+          seen.add(id);
+          fetched.push({ id, job });
+        }
+      }
+      for (const { id, job } of freelancerJobs) {
+        if (!seen.has(id)) {
+          seen.add(id);
           fetched.push({ id, job });
         }
       }
       setAllJobs(fetched);
+
       if (fetched.length > 0) {
         const ids = fetched.map((j) => j.id);
         const run = async () => {
@@ -78,7 +94,19 @@ export default function DashboardPage() {
           }
         };
         void run();
+
+        const hashes = fetched.map((j) => j.job.description_hash).filter(Boolean);
+        if (hashes.length > 0) {
+          void resolveJobDescriptions(hashes, pinataGateway).then((map) => {
+            const textMap = new Map<string, string>();
+            map.forEach((desc, hash) => {
+              if (desc.backend !== "unavailable") textMap.set(hash, desc.text);
+            });
+            setDescriptions(textMap);
+          });
+        }
       }
+
       try {
         const completed = await getCompletedJobsCount();
         setCompletedJobsCount(completed);
@@ -90,7 +118,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [wallet]);
+  }, [wallet, pinataGateway]);
 
   useEffect(() => {
     if (wallet) {
@@ -98,6 +126,7 @@ export default function DashboardPage() {
     } else {
       setAllJobs([]);
       setCompletedJobsCount(null);
+      setDescriptions(new Map());
       setLoading(false);
       setError(null);
     }
@@ -260,6 +289,7 @@ export default function DashboardPage() {
             onAction={handleAction}
             onRequestCancel={setPendingCancelJobId}
             onClearFilter={() => setStatusFilter("All")}
+            descriptions={descriptions}
           />
           <JobSection
             title="Accepted Jobs"
@@ -273,6 +303,7 @@ export default function DashboardPage() {
             onAction={handleAction}
             onRequestCancel={setPendingCancelJobId}
             onClearFilter={() => setStatusFilter("All")}
+            descriptions={descriptions}
           />
         </>
       )}
@@ -303,6 +334,7 @@ function JobSection({
   onAction,
   onRequestCancel,
   onClearFilter,
+  descriptions,
 }: {
   title: string;
   subtitle: string;
@@ -315,6 +347,7 @@ function JobSection({
   onAction: (fn: () => Promise<unknown>, jobId: number) => Promise<void>;
   onRequestCancel: (jobId: number) => void;
   onClearFilter: () => void;
+  descriptions: Map<string, string>;
 }) {
   return (
     <div>
@@ -346,6 +379,7 @@ function JobSection({
                 isLoading={actionLoading === id}
                 onAction={onAction}
                 onRequestCancel={onRequestCancel}
+                description={descriptions.get(job.description_hash) ?? null}
               />
             </li>
           ))}
@@ -363,6 +397,7 @@ function JobCard({
   isLoading,
   onAction,
   onRequestCancel,
+  description,
 }: {
   id: number;
   job: Job;
@@ -371,6 +406,7 @@ function JobCard({
   isLoading: boolean;
   onAction: (fn: () => Promise<unknown>, jobId: number) => Promise<void>;
   onRequestCancel: (jobId: number) => void;
+  description: string | null;
 }) {
   const actions = getActions(id, job, wallet, role);
 
@@ -394,6 +430,9 @@ function JobCard({
             return `Deadline: ${deadline.isPast ? "Past due" : deadline.relative} • ${deadline.exact}`;
           })()}
         </p>
+        {description && (
+          <p className="line-clamp-2 text-xs text-slate-500">{description}</p>
+        )}
         {role === "client" && job.freelancer && (
           <p className="truncate">Freelancer: {job.freelancer}</p>
         )}
