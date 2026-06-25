@@ -5,7 +5,7 @@ import InfoTooltip from "@/components/InfoTooltip";
 import LoadingState from "@/components/LoadingState";
 import { useToast } from "@/components/ToastProvider";
 import StatusPill from "@/components/StatusPill";
-import { acceptJob, approveWork, cancelJob, getJob, submitWork } from "@/lib/contract";
+import { acceptJob, approveWork, cancelJob, extendJobTtl, getJob, submitWork } from "@/lib/contract";
 import { formatDeadline, toXlm } from "@/lib/format";
 import { getExplorerTxUrl } from "@/lib/stellar";
 import { resolveDescription } from "@/lib/storage";
@@ -46,6 +46,9 @@ export default function JobDetailPage() {
     try {
       const data = await getJob(id);
       setJob(data);
+      if (data && wallet) {
+        extendJobTtl(wallet, id).catch(() => undefined);
+      }
       if (!data) {
         setError("Job not found.");
       }

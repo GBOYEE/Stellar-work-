@@ -3,6 +3,7 @@
 import {
   approveWork,
   cancelJob,
+  extendJobTtl,
   getJob,
   getJobCount,
   getCompletedJobsCount,
@@ -67,6 +68,17 @@ export default function DashboardPage() {
         }
       }
       setAllJobs(fetched);
+      if (fetched.length > 0) {
+        const ids = fetched.map((j) => j.id);
+        const run = async () => {
+          for (let i = 0; i < ids.length; i += 5) {
+            await Promise.all(
+              ids.slice(i, i + 5).map((id) => extendJobTtl(wallet, String(id)).catch(() => undefined)),
+            );
+          }
+        };
+        void run();
+      }
       try {
         const completed = await getCompletedJobsCount();
         setCompletedJobsCount(completed);
