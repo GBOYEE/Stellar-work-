@@ -494,6 +494,45 @@ impl EscrowContract {
             .publish((Symbol::new(&e, "deadline_enforced"),), (job_id, client));
     }
 
+    /// Allows the freelancer to enforce the deadline when the client is unresponsive.
+    /// The job must be in SubmittedForReview status and the deadline must have passed.
+    /// Funds are returned to the client (same as client-initiated enforce_deadline).
+    pub fn freelancer_enforce_deadline(e: Env, freelancer: Address, job_id: u64) {
+        let mut job = get_job_or_panic(&e, job_id);
+        freelancer.require_auth();
+
+        // Verify the caller is the assigned freelancer
+        match &job.freelancer {
+            Some(addr) if addr == &freelancer => {}
+            _ => panic_with_error!(&e, Error::Unauthorized),
+        }
+
+        // Only allowed when work has been submitted and client hasn't responded
+        if job.status != JobStatus::SubmittedForReview {
+            panic_with_error!(&e, Error::InvalidStatus);
+        }
+        if job.deadline == 0 {
+            panic_with_error!(&e, Error::InvalidStatus);
+        }
+        if e.ledger().timestamp() <= job.deadline {
+            panic_with_error!(&e, Error::DeadlineNotExpired);
+        }
+
+        job.status = JobStatus::Cancelled;
+        set_job(&e, job_id, &job);
+        bump_instance_ttl(&e);
+
+        // Return funds to the client (freelancer gets nothing — they failed to get approval)
+        let token_client = token::Client::new(&e, &job.token);
+        token_client.transfer(&e.current_contract_address(), &job.client, &job.amount);
+
+        // Refund the remaining storage deposit to the original payer (issue #15).
+        refund_storage_deposit(&e, job_id, &job.token, &job.client);
+
+        e.events()
+            .publish((Symbol::new(&e, "freelancer_deadline_enforced"),), (job_id, freelancer));
+    }
+
     pub fn mutual_cancel(
         e: Env,
         client: Address,
