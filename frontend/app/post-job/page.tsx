@@ -43,10 +43,15 @@ export default function PostJobPage() {
     const trimmed = value.trim();
     const amountPattern = /^\d+(\.\d+)?$/;
     if (!amountPattern.test(trimmed)) return null;
-    const [, fractional = ""] = trimmed.split(".");
-    if (fractional.length > 7) return null;
-    const [whole = "0"] = trimmed.split(".");
-    return `${whole}${fractional.padEnd(7, "0")}`;
+    const [wholePart = "0", fractionalPart = ""] = trimmed.split(".");
+    if (fractionalPart.length > 7) return null;
+    // Parse numerically to avoid string concatenation bug:
+    // "0.0000001" → whole=0, fractional="0000001" → "00000010" (wrong, 10 stroops)
+    // Correct: 0 * 10_000_000 + 1 = 1 stroop
+    const whole = parseInt(wholePart, 10) || 0;
+    const fractional = parseInt(fractionalPart.padEnd(7, "0"), 10) || 0;
+    const stroops = whole * 10_000_000 + fractional;
+    return stroops.toString();
   };
 
   useEffect(() => {
